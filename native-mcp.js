@@ -114,6 +114,44 @@ export async function readMcpInventory(ctx) {
   }
 }
 
+/**
+ * Visible tool candidates of the unscoped host view, as [name, definition]
+ * pairs. DSH 0.2.x exposed this as tools.view().visible (a Map); 0.3.0
+ * replaced that facade with tools.visible(scope) returning a Map of candidates
+ * (direct definitions or AmbiguousCandidate wrappers). Both shapes are read
+ * here so one build serves either runtime; anything unrecognized yields no
+ * rows rather than throwing inside a status read.
+ */
+function visibleToolEntries(tools) {
+  if (!tools) return []
+  // DSH >= 0.3.0: visible(scope) — undefined scope is the unscoped host view.
+  if (typeof tools.visible === 'function') {
+    try {
+      const candidates = tools.visible()
+      if (candidates && typeof candidates.entries === 'function') {
+        const out = []
+        for (const [toolName, candidate] of candidates.entries()) {
+          const definitions = Array.isArray(candidate?.definitions)
+            ? candidate.definitions
+            : [candidate]
+          for (const definition of definitions) out.push([toolName, definition])
+        }
+        return out
+      }
+    } catch {
+      // fall through to the legacy facade probe
+    }
+  }
+  // DSH <= 0.2.x: tools.view().visible was a plain name-keyed map.
+  try {
+    const visible = tools?.view?.()?.visible
+    if (visible && typeof visible.entries === 'function') return [...visible.entries()]
+  } catch {
+    return []
+  }
+  return []
+}
+
 /** Tools currently visible in the host registry under one MCP server namespace. */
 export function registeredMcpTools(ctx, serverName) {
   if (!serverName) return []
@@ -123,17 +161,9 @@ export function registeredMcpTools(ctx, serverName) {
   } catch {
     return []
   }
-  let view
-  try {
-    view = tools?.view?.()
-  } catch {
-    return []
-  }
-  const visible = view?.visible
-  if (!visible || typeof visible.entries !== 'function') return []
   const prefix = 'mcp__' + serverName + '__'
   const list = []
-  for (const [toolName, definition] of visible.entries()) {
+  for (const [toolName, definition] of visibleToolEntries(tools)) {
     if (typeof toolName !== 'string' || !toolName.startsWith(prefix)) continue
     list.push({
       name: toolName,

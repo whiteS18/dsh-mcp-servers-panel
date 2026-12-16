@@ -671,6 +671,9 @@ function registerRpc(ctx, manager) {
     if (!connection?.rpc) return
 
     scoped.effect(() => {
+      // Note: HostConnectionRpc.handle(channel, handler) takes no options in
+      // DSH 0.3.x — there is no per-channel authority restriction. Access is
+      // gated by the connection's own peer model (owner/trusted browser peer).
       return connection.rpc.handle(
         RPC_CHANNEL,
         async (endpoint, payload) => {
@@ -689,7 +692,6 @@ function registerRpc(ctx, manager) {
             return fail(error)
           }
         },
-        { authority: 'loopback' },
       )
     }, 'dsh-mcp-servers-panel: /dsh-mcp-servers-panel rpc channel')
   })

@@ -69,7 +69,9 @@ test('apply registers loopback RPC and HTTP endpoints and serves the manager', a
   const dispose = await apply(ctx)
   try {
     assert.equal(connection.rpc.channel, RPC_CHANNEL)
-    assert.deepEqual(connection.rpc.options, { authority: 'loopback' })
+    // DSH 0.3.x HostConnectionRpc.handle takes no options; loopback
+    // restriction is enforced at the HTTP layer below instead.
+    assert.equal(connection.rpc.options, undefined)
 
     const saved = await connection.rpc.handler('save', {
       name: 'panel',

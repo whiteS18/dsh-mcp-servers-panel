@@ -147,3 +147,46 @@ test('setNativeServerEnabled delegates to the plugin manager', async () => {
   assert.equal(getPluginManager(fakeCtx()), undefined)
   await assert.rejects(() => setNativeServerEnabled(fakeCtx(), 'x', true), /pluginManager|插件管理服务/)
 })
+
+test('registeredMcpTools reads the DSH 0.3 visible(scope) shape', () => {
+  const candidates = new Map([
+    ['mcp__native__do', { description: 'do', parameters: { type: 'object' } }],
+    ['mcp__native__extra', { definitions: [
+      { description: 'extra-a', parameters: { type: 'object' } },
+      { description: 'extra-b', parameters: { type: 'object' } },
+    ] }],
+    ['mcp__other__do', { description: 'other', parameters: { type: 'object' } }],
+  ])
+  const ctx = {
+    get(name) {
+      if (name === 'tools') return { visible: () => candidates }
+      return undefined
+    },
+  }
+  const found = registeredMcpTools(ctx, 'native')
+  assert.deepEqual(found.map((tool) => tool.rawName).sort(), ['do', 'extra', 'extra'])
+})
+
+test('registeredMcpTools falls back to the legacy view().visible facade', () => {
+  const visible = new Map([
+    ['mcp__native__do', { description: 'do', parameters: { type: 'object' } }],
+  ])
+  const ctx = {
+    get(name) {
+      if (name === 'tools') return { view: () => ({ visible }) }
+      return undefined
+    },
+  }
+  assert.deepEqual(registeredMcpTools(ctx, 'native').map((tool) => tool.rawName), ['do'])
+})
+
+test('registeredMcpTools yields nothing on an unrecognized tools service', () => {
+  const ctx = {
+    get(name) {
+      if (name === 'tools') return { visible: 42 }
+      return undefined
+    },
+  }
+  assert.deepEqual(registeredMcpTools(ctx, 'native'), [])
+  assert.deepEqual(registeredMcpTools({ get: () => undefined }, 'native'), [])
+})
