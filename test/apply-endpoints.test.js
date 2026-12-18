@@ -112,3 +112,39 @@ test('apply registers loopback RPC and HTTP endpoints and serves the manager', a
     await dispose()
   }
 })
+
+test('registerRpc requires both connection and webServer before mounting RPC channel', async () => {
+  const profile = await makeTempProfile()
+  await writeFile(profile.patchPath, '[]\n', 'utf8')
+  const host = makeHost({ profile })
+  let mounted = false
+  let injectedNames = []
+  const connection = { rpc: { handle() { mounted = true; return () => {} } } }
+  const ctx = {
+    ...host.ctx,
+    connection,
+    inject(names, callback) {
+      if (Array.isArray(names) && names.includes('connection')) {
+        injectedNames = names
+        callback({
+          get(name) {
+            if (name === 'connection') return connection
+            if (name === 'webServer') return undefined
+            return host.ctx.get(name)
+          },
+          effect(fn) { const d = fn(); return () => { try { d?.() } catch {} } },
+        })
+        return
+      }
+      callback(host.ctx)
+    },
+    effect(fn) { const d = fn(); return () => { try { d?.() } catch {} } },
+  }
+  const dispose = await apply(ctx)
+  try {
+    assert.deepEqual(injectedNames, ['connection', 'webServer'])
+    assert.equal(mounted, false)
+  } finally {
+    await dispose()
+  }
+})

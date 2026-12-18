@@ -666,9 +666,10 @@ export function isLoopbackRequest(req) {
 }
 
 function registerRpc(ctx, manager) {
-  ctx.inject(['connection'], (scoped) => {
+  ctx.inject(['connection', 'webServer'], (scoped) => {
     const connection = scoped.get('connection')
-    if (!connection?.rpc) return
+    const webServer = scoped.get('webServer')
+    if (!connection?.rpc || !webServer) return
 
     scoped.effect(() => {
       // Note: HostConnectionRpc.handle(channel, handler) takes no options in
