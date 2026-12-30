@@ -169,8 +169,18 @@ export function normalizeServerInput(name, input = {}) {
     if (input.reconnect.maxAttempts !== undefined) {
       reconnect.maxAttempts = positiveInteger(input.reconnect.maxAttempts, DEFAULT_RECONNECT.maxAttempts, 'reconnect.maxAttempts')
     }
-    if (reconnect.initialDelayMs !== undefined && reconnect.maxDelayMs !== undefined && reconnect.initialDelayMs > reconnect.maxDelayMs) {
+    // Compare the effective delays: an omitted side falls back to the
+    // official client's default, so { initialDelayMs: 60000 } alone (over
+    // the 30000 default cap) is just as invalid as giving both sides.
+    const effectiveInitial = reconnect.initialDelayMs ?? DEFAULT_RECONNECT.initialDelayMs
+    const effectiveMax = reconnect.maxDelayMs ?? DEFAULT_RECONNECT.maxDelayMs
+    if (effectiveInitial > effectiveMax) {
       fail('reconnect.initialDelayMs 不能大于 reconnect.maxDelayMs')
+    }
+    // Defaults are omitted, like toolCallTimeoutMs above, so the patch only
+    // carries values that differ from the official client's defaults.
+    for (const key of Object.keys(reconnect)) {
+      if (reconnect[key] === DEFAULT_RECONNECT[key]) delete reconnect[key]
     }
     if (Object.keys(reconnect).length > 0) config.reconnect = reconnect
   }

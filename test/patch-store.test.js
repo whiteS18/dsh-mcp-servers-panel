@@ -88,6 +88,29 @@ test('normalizeServerInput validates reconnect options', () => {
     command: 'node',
     reconnect: { nope: 1 },
   }), /不是支持的选项/)
+  // An omitted side uses the official default (initial 500 / max 30000), so
+  // a lone value past the other side's default is rejected too.
+  assert.throws(() => normalizeServerInput('srv', {
+    transport: 'stdio',
+    command: 'node',
+    reconnect: { initialDelayMs: 60000 },
+  }), /不能大于/)
+  assert.throws(() => normalizeServerInput('srv', {
+    transport: 'stdio',
+    command: 'node',
+    reconnect: { maxDelayMs: 100 },
+  }), /不能大于/)
+  // Values equal to the defaults are omitted from the written config.
+  assert.equal(normalizeServerInput('srv', {
+    transport: 'stdio',
+    command: 'node',
+    reconnect: { enabled: true, initialDelayMs: 500, maxDelayMs: 30000, maxAttempts: 10 },
+  }).config.reconnect, undefined)
+  assert.deepEqual(normalizeServerInput('srv', {
+    transport: 'stdio',
+    command: 'node',
+    reconnect: { initialDelayMs: 500, maxAttempts: 3 },
+  }).config.reconnect, { maxAttempts: 3 })
 })
 
 test('boolean fields reject string coercions', () => {
