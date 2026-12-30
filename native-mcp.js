@@ -115,16 +115,32 @@ export async function readMcpInventory(ctx) {
 }
 
 /**
- * Visible tool candidates of the unscoped host view, as [name, definition]
- * pairs. DSH 0.2.x exposed this as tools.view().visible (a Map); 0.3.0
- * replaced that facade with tools.visible(scope) returning a Map of candidates
- * (direct definitions or AmbiguousCandidate wrappers). Both shapes are read
- * here so one build serves either runtime; anything unrecognized yields no
- * rows rather than throwing inside a status read.
+ * Visible tool entries of the unscoped host view, as [name, definition] pairs.
+ * DSH >= 0.4.0 exposes the public ToolRegistry.getAll(scope?) returning resolved
+ * definitions; 0.3.x used the tools.visible(scope) Map of candidates; 0.2.x
+ * exposed tools.view().visible. Read the public API first and keep the older
+ * shapes as fallbacks so one build serves each runtime; anything unrecognized
+ * yields no rows rather than throwing inside a status read.
  */
 function visibleToolEntries(tools) {
   if (!tools) return []
-  // DSH >= 0.3.0: visible(scope) — undefined scope is the unscoped host view.
+  // DSH >= 0.4.0: public getAll(scope?) — undefined scope is the unscoped host view.
+  if (typeof tools.getAll === 'function') {
+    try {
+      const all = tools.getAll()
+      if (Array.isArray(all)) {
+        const out = []
+        for (const definition of all) {
+          if (typeof definition?.name !== 'string' || definition.name === '') continue
+          out.push([definition.name, definition])
+        }
+        return out
+      }
+    } catch {
+      // fall through to the older facades
+    }
+  }
+  // DSH 0.3.x: visible(scope) — a Map of direct definitions or AmbiguousCandidate wrappers.
   if (typeof tools.visible === 'function') {
     try {
       const candidates = tools.visible()

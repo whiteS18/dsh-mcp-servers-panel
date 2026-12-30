@@ -167,6 +167,46 @@ test('registeredMcpTools reads the DSH 0.3 visible(scope) shape', () => {
   assert.deepEqual(found.map((tool) => tool.rawName).sort(), ['do', 'extra', 'extra'])
 })
 
+test('registeredMcpTools prefers the public tools.getAll() shape (DSH 0.4.x)', () => {
+  const definitions = [
+    { name: 'mcp__native__do', description: 'do', parameters: { type: 'object' } },
+    { name: 'mcp__native__extra', description: 'extra', parameters: { type: 'object' } },
+    { name: 'mcp__other__do', description: 'other', parameters: { type: 'object' } },
+  ]
+  let visibleRead = false
+  const ctx = {
+    get(name) {
+      if (name === 'tools') {
+        return {
+          getAll: () => definitions,
+          visible: () => { visibleRead = true; return new Map() },
+        }
+      }
+      return undefined
+    },
+  }
+  assert.deepEqual(registeredMcpTools(ctx, 'native').map((tool) => tool.rawName).sort(), ['do', 'extra'])
+  assert.equal(visibleRead, false, 'the private visible() facade must not be read when getAll() works')
+})
+
+test('registeredMcpTools falls back to visible(scope) when getAll() throws', () => {
+  const candidates = new Map([
+    ['mcp__native__do', { description: 'do', parameters: { type: 'object' } }],
+  ])
+  const ctx = {
+    get(name) {
+      if (name === 'tools') {
+        return {
+          getAll() { throw new Error('no selected root') },
+          visible: () => candidates,
+        }
+      }
+      return undefined
+    },
+  }
+  assert.deepEqual(registeredMcpTools(ctx, 'native').map((tool) => tool.rawName), ['do'])
+})
+
 test('registeredMcpTools falls back to the legacy view().visible facade', () => {
   const visible = new Map([
     ['mcp__native__do', { description: 'do', parameters: { type: 'object' } }],
